@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldPulse: crop health from satellite</title>
+<meta name="description" content="Crop-stress alerts for individual fields, measured from free Sentinel-2 satellite images.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h4l2-5 3 10 2-5h3' fill='none' stroke='%23224a8f' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>FieldPulse</h1>
+  <p id="summary">Loading fields…</p>
+</header>
+<p id="demo" class="demo" hidden>Demo data. These fields and readings are made up to show how the dashboard works.</p>
+<main>
+  <section class="map-side" aria-label="Map">
+    <div id="map"></div>
+    <div class="dates">
+      <label for="day">Show fields on <strong id="day-text"></strong></label>
+      <input id="day" type="range" min="0" value="0">
+    </div>
+  </section>
+  <section class="panel" aria-label="Fields">
+    <div id="list"></div>
+    <article id="detail" aria-live="polite"></article>
+  </section>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

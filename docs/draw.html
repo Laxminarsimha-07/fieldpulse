@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldPulse: draw your fields</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  .leaflet-container { cursor: crosshair; }
+  .panel { padding: 16px 20px 28px; }
+  #help { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+  #size { min-height: 48px; margin: 6px 0 12px; }
+  button.act { min-height: 44px; padding: 0 16px; border: 1px solid var(--blue); border-radius: 4px;
+    background: #fff; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
+  button.main { background: var(--blue); color: #fff; }
+  button.act:disabled { border-color: var(--line); background: var(--tint); color: var(--soft); cursor: default; }
+  form label { display: block; margin-top: 10px; }
+  form input, form select { display: block; width: 100%; height: 42px; margin-top: 2px; padding: 0 10px;
+    border: 1px solid var(--none); border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+  form div { display: flex; gap: 10px; margin-top: 14px; }
+  h2 { margin: 24px 0 6px; font-size: 18px; }
+  #fields { margin: 0 0 16px; padding: 0; list-style: none; }
+  #fields li { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header><h1>Draw your fields</h1><p><a href="./">Back to the dashboard</a></p></header>
+<main>
+  <section class="map-side" aria-label="Map"><div id="map"></div></section>
+  <section class="panel" aria-label="Field details">
+    <p id="help" aria-live="polite"></p>
+    <p id="size"></p>
+    <button class="act" id="undo" type="button">Undo last corner</button>
+    <button class="act main" id="finish" type="button">Finish this field</button>
+    <form id="form" hidden>
+      <label>Field name <input id="name" required maxlength="40"></label>
+      <label>Crop <input id="crop" required maxlength="40" list="crops"></label>
+      <datalist id="crops"><option>paddy<option>groundnut<option>sugarcane<option>maize<option>tomato</datalist>
+      <label>Sowing date <input id="sown" type="date" required value="2026-07-15"></label>
+      <label>Days from sowing to harvest <input id="days" type="number" min="30" max="400" required value="120"></label>
+      <label>How do you know the crop and date?
+        <select id="source"><option>my guess</option><option>farmer told me</option><option>I saw the field</option></select></label>
+      <div><button class="act main">Add field</button><button class="act" id="cancel" type="button">Throw away</button></div>
+    </form>
+    <h2 id="count"></h2>
+    <ul id="fields"></ul>
+    <button class="act main" id="save" type="button">Save fields.geojson</button>
+  </section>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script>
+"use strict";
+const MIN_WIDTH = 40;   // metres; narrower fields have too few satellite pixels
+const $ = (id) => document.getElementById(id);
+const map = L.map("map", { doubleClickZoom: false }).setView([13.640, 79.590], 17);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { maxZoom: 19, maxNativeZoom: 18, attribution: "Imagery © Esri and its data partners" }).addTo(map);
+const sketch = L.layerGroup().addTo(map), done = L.layerGroup().addTo(map);
+
+let corners = [], naming = false, fields = [];
+try { fields = JSON.parse(localStorage.getItem("fieldpulse-fields")) || []; } catch { /* start empty */ }
+
+// Corners as metres from the first corner. Accurate enough at field size.
+function metres(points) {
+  const [lat0, lon0] = points[0], k = Math.cos(lat0 * Math.PI / 180);
+  return points.map(([lat, lon]) => [(lon - lon0) * 111320 * k, (lat - lat0) * 110600]);
+}
+function hectares(points) {
+  const p = metres(points);
+  return Math.abs(p.reduce((sum, [x, y], i) => {
+    const [x2, y2] = p[(i + 1) % p.length];
+    return sum + x * y2 - x2 * y;
+  }, 0)) / 20000;
+}
+// Narrowest width: for every side, how far away is the farthest corner?
+function width(points) {
+  const p = metres(points);
+  return Math.min(...p.map(([x, y], i) => {
+    const [x2, y2] = p[(i + 1) % p.length], side = Math.hypot(x2 - x, y2 - y) || 1;
+    const away = p.map(([a, b]) => ((x2 - x) * (b - y) - (y2 - y) * (a - x)) / side);
+    return Math.max(...away) - Math.min(...away);
+  }));
+}
+function crosses(points) {
+  const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const n = points.length, side = (i) => [points[i], points[(i + 1) % n]];
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const [a, b] = side(i), [c, d] = side(j);
+    if (turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b)) return true;
+  }
+  return false;
+}
+
+function render() {
+  sketch.clearLayers();
+  if (corners.length > 1) L.polygon(corners, { color: "#ffd400", weight: 3, fillOpacity: 0.2, interactive: false }).addTo(sketch);
+  corners.forEach((c) => L.circleMarker(c, { radius: 6, color: "#1b2740", weight: 2, fillColor: "#ffd400", fillOpacity: 1, interactive: false }).addTo(sketch));
+
+  const n = corners.length, bad = n > 3 && crosses(corners);
+  $("help").textContent = naming ? "Now fill in the details" :
+    n === 0 ? "Click the first corner of one farm plot" :
+    n < 3 ? `Corner ${n} done. Click corner ${n + 1}` : "Click more corners, or press Finish";
+  $("size").textContent = n < 3 ? (naming ? "" : "Drag to move the map. Scroll to zoom.") :
+    bad ? "The lines cross each other. Undo, then click the corners in order around the edge." :
+    `${hectares(corners).toFixed(2)} ha, about ${Math.round(width(corners))} m wide. ` +
+    (width(corners) < MIN_WIDTH ? `Too narrow: choose a plot at least ${MIN_WIDTH} m wide.` : "Good size.");
+  $("undo").hidden = $("finish").hidden = naming;
+  $("undo").disabled = n === 0;
+  $("finish").disabled = n < 3 || bad || width(corners) < MIN_WIDTH;
+  $("form").hidden = !naming;
+
+  done.clearLayers();
+  fields.forEach((f) => L.polygon(f.corners, { color: "#fff", weight: 2, fillColor: "#224a8f", fillOpacity: 0.45, interactive: false })
+    .bindTooltip(f.name.replace(/[&<]/g, " "), { permanent: true, direction: "center" }).addTo(done));
+  $("count").textContent = fields.length ? `${fields.length} field${fields.length > 1 ? "s" : ""} added` : "No fields added yet";
+  $("fields").replaceChildren(...fields.map((f, i) => {
+    const li = document.createElement("li"), text = document.createElement("span"), del = document.createElement("button");
+    text.textContent = `${f.name}: ${f.crop}, ${hectares(f.corners).toFixed(2)} ha`;
+    del.textContent = "Delete"; del.className = "act"; del.type = "button";
+    del.setAttribute("aria-label", `Delete ${f.name}`);
+    del.onclick = () => { fields.splice(i, 1); render(); };
+    li.append(text, del);
+    return li;
+  }));
+  $("save").disabled = !fields.length;
+  try { localStorage.setItem("fieldpulse-fields", JSON.stringify(fields)); } catch { /* not remembered */ }
+}
+
+map.on("click", (e) => {
+  if (naming) return;
+  corners.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]);
+  render();
+});
+$("undo").onclick = () => { corners.pop(); render(); };
+$("finish").onclick = () => { naming = true; $("name").value = `Field ${fields.length + 1}`; render(); $("crop").focus(); };
+$("cancel").onclick = () => { corners = []; naming = false; render(); };
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  fields.push({ name: $("name").value.trim(), crop: $("crop").value.trim().toLowerCase(), sown_on: $("sown").value,
+    duration_days: +$("days").value, source: $("source").value, corners });
+  corners = []; naming = false; render();
+};
+$("save").onclick = () => {
+  const geojson = { type: "FeatureCollection", features: fields.map(({ corners, ...properties }) => ({
+    type: "Feature", properties,
+    geometry: { type: "Polygon", coordinates: [[...corners, corners[0]].map(([lat, lon]) => [lon, lat])] },
+  })) };
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(geojson, null, 2)], { type: "application/json" }));
+  link.download = "fields.geojson";
+  link.click();
+};
+render();
+</script>
+</body>
+</html>

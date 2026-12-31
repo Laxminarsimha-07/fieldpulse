@@ -1,0 +1,194 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Field 1",
+        "crop": "paddy",
+        "sown_on": "2026-05-25",
+        "duration_days": 106,
+        "source": "estimated from satellite"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              79.591123,
+              13.641391
+            ],
+            [
+              79.591595,
+              13.641391
+            ],
+            [
+              79.591617,
+              13.640973
+            ],
+            [
+              79.591134,
+              13.640994
+            ],
+            [
+              79.591123,
+              13.641391
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Field 2",
+        "crop": "paddy",
+        "sown_on": "2026-05-25",
+        "duration_days": 96,
+        "source": "estimated from satellite"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              79.589834,
+              13.64016
+            ],
+            [
+              79.590296,
+              13.640191
+            ],
+            [
+              79.590425,
+              13.639492
+            ],
+            [
+              79.58991,
+              13.63944
+            ],
+            [
+              79.589834,
+              13.64016
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Field 3",
+        "crop": "paddy",
+        "sown_on": "2026-06-08",
+        "duration_days": 99,
+        "source": "estimated from satellite"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              79.589394,
+              13.639492
+            ],
+            [
+              79.589877,
+              13.639545
+            ],
+            [
+              79.589952,
+              13.639148
+            ],
+            [
+              79.589426,
+              13.639138
+            ],
+            [
+              79.589394,
+              13.639492
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Field 4",
+        "crop": "paddy",
+        "sown_on": "2026-05-17",
+        "duration_days": 104,
+        "source": "estimated from satellite"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              79.58948,
+              13.638752
+            ],
+            [
+              79.589942,
+              13.638752
+            ],
+            [
+              79.589974,
+              13.638387
+            ],
+            [
+              79.589598,
+              13.638293
+            ],
+            [
+              79.58948,
+              13.638752
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Field 5",
+        "crop": "paddy",
+        "sown_on": "2026-06-01",
+        "duration_days": 99,
+        "source": "estimated from satellite"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              79.590414,
+              13.638147
+            ],
+            [
+              79.590769,
+              13.638105
+            ],
+            [
+              79.590854,
+              13.637949
+            ],
+            [
+              79.590704,
+              13.637688
+            ],
+            [
+              79.590436,
+              13.637594
+            ],
+            [
+              79.590414,
+              13.638147
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
